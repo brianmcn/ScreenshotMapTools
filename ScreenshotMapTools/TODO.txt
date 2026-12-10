@@ -1,6 +1,61 @@
-﻿get this out the door!
+﻿Post Release changes:
 
+fix: QuickNav crash sometimes
 
+maybe fix:
+race in Popouts MakeWindowSmartByRememberingPositionAndSize? occasionally at startup it forgets, and the mainui.invokes maybe culprit?
+ - tried to debug once and didn't find the issue
+did TRIM cause my popouts to reset? or maybe toggling popouts? something reset locations
+ - ah, after trim, minimap was -32000, like minimized...
+ - could not replicate, but at least check for minimized and not write bad data now
+
+fix: rectangles like map markers are smeared when zoom in on map in feature zoom; text/emoji is too
+
+fix: printing 2x2 fails for me, probably too big
+
+----------------------------------------------------------------
+TODOs:
+
+dwarf: zone with details feature, would be nice to click on a tile, and when mouse exits grid, cursor jumps back there to 
+    mouse-point elsewhere on screen while highlighting a tile, just makes sense
+
+would be nice to be able to zoom e.g. single-screen feature window (from right clicking a grid square) to see detail
+
+some button/option to toggle 'feature' window as 'always on top' to avoid obs accidents
+
+--------------------------------
+post-release:
+
+was thinking more about how EMUUROM I marked up the six zones and gave them alphanumerics, and how I marked up 
+the tall stones tablet letters with different tags... and was imagining Blue Prince and chess markup... in general
+you usually want to turn all those tags on/off at once and having to mark them up differently to get different
+hashtag markup lettering is a pain; would be nice to have e.g. #EMUU[1] #EMUU[2] .. #EMUU[6] or something, and
+like #chess[P] #chess[R] #chess[N] #chess[B] #chess[Q] #chess[K] I think, and then have one hashtag to click?
+And I guess if going that far, also option to select color?  so like #chess[P][black] and #chess[P][white]?
+And then like the hashtag selections for what to display are like the 'default' icon and color if unspecified,
+but then you can override it in the hashtag?  This unclutters hashtag list and means less UI to make nice 
+map-markup, but is undiscoverable.
+I could also imagine doing like #whatever[foo.png] and having a directory under the install directory for icons.
+Would also have to decide if/how this interacts with #hashtag autocompletion.
+Implementation: MetadataStore needs to change from Dict<string,Set<Location>> to Dict<string,Set<Location>*Extra>
+where Extra is the stuff in brackets, like alphanum/emoji/iconfilename and colorname/hexcolor, and then also
+MapIcons.keyDrawFuncs would have to take the Extra stuff as another parameter
+Note that even if I did this, it does not solve the problem of e.g. being able to 'list' all the Rooks in 
+Blue Prince, it can only display them on the house directory, along with all the other pieces.  In fact, doing
+the hashtags as #chess[R] instead of #chessRook means now you can't highlight 'just the rooks' any more.
+This is one of the fundamental axis/dimension/pivot and 'filtering' issues I never came up with a good solution for.
+The tool is a grid, and the grid layout defines the 'canonical' way to organize the data, and you can't really
+reorganize the data another way, other than to use 'zones' as the third dimension and use Custom Projections as a
+way to visualize the 'collage' of images across the third dimension.  Arbitrary relationships and queries don't fit
+into the presentation model and don't (can't?) really work without a rich complicated programming language and UI.
+But even if clever #hashtag[stuff] doesn't solve the Blue Prince chess stuff, it still would clearly be nice for
+e.g. Zelda dungeon numbering #dungeon[1] .. #dungeon[9].
+Also on MONOMOON would be nice for my #zquill[24] to be able to put two characters, which does typically fit in 
+usual game-aspect-ratio... and maybe related to left-and-right-aligned single characters?
+
+It also would be nice to have full-color boxes (with varying transparency) for e.g. biomes/areas on a map.
+Would want to render them first among map-markers, so that the marker draw atop... in general I've noticed map 
+marker order/layering seems arbitrary, would be nice to make it saner.
 
 
 

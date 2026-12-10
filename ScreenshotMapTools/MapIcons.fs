@@ -114,7 +114,7 @@ module DU =
 *)
 let IST(w,h) =          // icon stroke thickness
     let m = min w h
-    if m > 30. then 4. else 3.
+    if m > 30. then m / 10. else 3.
 [<RequireQualifiedAccess>]
 type IconShape =
     | LargeOval

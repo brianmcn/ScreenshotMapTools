@@ -149,7 +149,9 @@ let MakeWindowSmartByRememberingPositionAndSize(w:Window, json:AppSettings.Popou
         let xywh = ((int w.Left), (int w.Top), (int w.Width), (int w.Height))
         MainUIInvoke(fun() ->
             json.XYWH <- xywh
-            AppSettings.theAppSettingsJson.Save()
+            let x,_,_,_ = xywh
+            if x >= int AppSettings.WindowPosition.MINIMIZED_THRESHOLD then // there have been times when bad values got written, maybe a race at app shutdown?  don't write data saying minimized window
+                AppSettings.theAppSettingsJson.Save()
             )
     w.SizeChanged.Add(fun _ -> save())
     w.LocationChanged.Add(fun _ -> save())
@@ -169,8 +171,6 @@ type ControlsCheatsheetPopoutWindow() as this =
         sp.Children.Add(g) |> ignore
         singleton <- this
         this.Width <- 220.
-        MakeWindowChromelessAndHandleClicksForMoveAndClose(this)
-        MakeWindowSmartByRememberingPositionAndSize(this, MainUIInvoke(fun() -> AppSettings.theAppSettingsJson.ControlsCheatSheetPopout))
         this.Title <- ControlsCheatsheetPopoutWindow.Name
         this.Loaded.Add(fun _ ->
             ()
@@ -206,6 +206,8 @@ type ControlsCheatsheetPopoutWindow() as this =
             Utils.gridAdd(g, at, 0, i)
             Utils.gridAdd(g, mkTxt(b), 1, i)
         this.Height <- 24. * float (COUNT+1) + 12.
+        MakeWindowChromelessAndHandleClicksForMoveAndClose(this)
+        MakeWindowSmartByRememberingPositionAndSize(this, MainUIInvoke(fun() -> AppSettings.theAppSettingsJson.ControlsCheatSheetPopout))
     static member Singleton = singleton
     static member Name = "Cheatsheet"
 

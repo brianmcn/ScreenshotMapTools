@@ -532,8 +532,11 @@ let DoFullMapPanZoomFeatureWindow(app:Window, ctrl) =
         Utils.canvasAdd(c, b, 0, 0)
         if not ctrl then
             let mapMarkersImage = new Image(Width=b.Width, Height=b.Height, IsHitTestVisible=false)
+            // map markers draw to fit into Feature Window are small, and blowing them up makes text/rectangles/emoji get all smeared.
+            // so draw it a factor larger, and then let the Image scale it down, so scaling it back up looks better.
+            let factor = 4
             mapMarkersImage.RenderTransform <- tg
-            mapMarkersImage.Source <- DrawMapIconsToBitmapSource(gr, int usedW, int usedH)
+            mapMarkersImage.Source <- DrawMapIconsToBitmapSource(gr, factor * int usedW, factor * int usedH)
             Utils.canvasAdd(c, mapMarkersImage, 0, 0)
         EnsureFeature(app.Owner, c, null)
 

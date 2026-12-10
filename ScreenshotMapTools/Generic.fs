@@ -639,7 +639,12 @@ type MyWindow(mkGlassF : unit->unit) as this =
                     PrintRegion(bmps.[gr.MinX .. gr.MaxX, gr.MinY .. gr.MaxY], "printed_map.png")
                     printfn "now printing a 2x2 tiled copy of full map..."
                     let map = new System.Drawing.Bitmap("printed_map.png")
-                    let rep = Utils.TileReplicateBitmapEfficiently(map, 2)
+                    let rep = 
+                        try
+                            Utils.TileReplicateBitmapEfficiently(map, 2)    // this may fail if bmp > 2GB size
+                        with _ ->
+                            let map = new System.Drawing.Bitmap(map, map.Width/2, map.Height/2) // if so, scale down orig first
+                            Utils.TileReplicateBitmapEfficiently(map, 2)
                     rep.Save("printed_map_2x2.png", System.Drawing.Imaging.ImageFormat.Png)
                     printfn "done!"
                 // other kinds

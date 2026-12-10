@@ -45,7 +45,7 @@ type QuickNav() =
                 else
                     chain.[i]
             else    // Left/Up
-                if i = 0 then
+                if i = chain.Length || i = 0 then
                     chain.[chain.Length-1]
                 elif chain.[i] = cursor then
                     chain.[i-1]
