@@ -20,9 +20,9 @@ type FeatureWindow(owner) as this =
         this.Loaded.Add(fun _ ->
             theFeatureWindow <- this
             b.MouseDown.Add(fun ea ->
-                ea.Handled <- true
                 if ea.RightButton = System.Windows.Input.MouseButtonState.Pressed then
                     rightClickBehavior()
+                    ea.Handled <- true
                 )
             )
         this.Closed.Add(fun _ ->
@@ -50,6 +50,7 @@ let EnsureFeature(rootOwner, content, screenshotFilename) =
             let coll = new System.Collections.Specialized.StringCollection()
             coll.AddRange([|fullpath|])
             obj.SetFileDropList(coll)
+            obj.SetText(fullpath)
             let strm = new System.IO.MemoryStream()
             strm.WriteByte((byte)DragDropEffects.Copy)
             obj.SetData("Preferred Dropeffect", strm)
@@ -468,6 +469,54 @@ let GetFullMapBmp() =
     else
         null, GridRange(0,0,0,0)
 
+let MakePanZoomBorderAndTransformGroup(w, h, child:UIElement) =
+    let scale = new ScaleTransform()
+    let trans = new TranslateTransform()
+    let tg = new TransformGroup()
+    tg.Children <- new TransformCollection([|scale :> Transform; trans :> Transform|])
+    child.RenderTransform <- tg
+    let b = new Border(ClipToBounds=true, Background=Brushes.DarkMagenta, Width=w, Height=h, Child=child)
+    // mouse controls to zoom and pan
+    let mutable startPanPoint, originPanOffset = Point(),Point()
+    b.MouseWheel.Add(fun ea ->
+        let mousePos = ea.GetPosition(child)
+        let FACTOR = 1.15
+        let zoomFactor = if ea.Delta > 0 then FACTOR else 1. / FACTOR
+        let newScaleX = scale.ScaleX * zoomFactor
+        if false then // (newScaleX < 0.05 || newScaleX > 20.) then
+            () // do nothing (clamp to these limits)
+        else
+            // Calculate new translation adjustments to anchor zoom on the mouse cursor
+            let newScaleY = scale.ScaleY * zoomFactor
+            trans.X <- trans.X - (mousePos.X * (zoomFactor - 1.) * scale.ScaleX)
+            trans.Y <- trans.Y - (mousePos.Y * (zoomFactor - 1.) * scale.ScaleY)
+            scale.ScaleX <- newScaleX
+            scale.ScaleY <- newScaleY
+        )
+    b.MouseLeftButtonDown.Add(fun ea ->
+        // Track start coordinates of the cursor and current transform offsets
+        startPanPoint <- ea.GetPosition(b)
+        originPanOffset <- new Point(trans.X, trans.Y)
+        // Capture the mouse to continue tracking movement even outside the window
+        b.CaptureMouse() |> ignore
+        )
+    b.MouseMove.Add(fun ea ->
+        // Only pan if the mouse capture is locked to our element
+        if b.IsMouseCaptured then
+            let delta = ea.GetPosition(b) - startPanPoint
+            trans.X <- originPanOffset.X + delta.X
+            trans.Y <- originPanOffset.Y + delta.Y
+        )
+    b.MouseLeftButtonUp.Add(fun _ea ->
+        b.ReleaseMouseCapture()
+        )
+    b, tg
+
+let EnsureFeatureAndPanZoomContent(rootOwner, content:UIElement, screenshotFilename) =
+    let b,tg = MakePanZoomBorderAndTransformGroup(float FEATUREW, float FEATUREH, content)
+    content.RenderTransform <- tg
+    EnsureFeature(rootOwner, b, screenshotFilename)
+
 let DoFullMapPanZoomFeatureWindow(app:Window, ctrl) =
     let bmp,gr = GetFullMapBmp()
     if bmp <> null then // there was at least one screenshot
@@ -478,10 +527,7 @@ let DoFullMapPanZoomFeatureWindow(app:Window, ctrl) =
             else
                 bmp
         let img = Utils.BMPtoImage(bmp)
-        let scale = new ScaleTransform()
-        let trans = new TranslateTransform()
-        let tg = new TransformGroup()
-        tg.Children <- new TransformCollection([|scale :> Transform; trans :> Transform|])
+        let b,tg = MakePanZoomBorderAndTransformGroup(float FEATUREW, float FEATUREH, img)
         img.RenderTransform <- tg
         // fit to screen to start
         let usedW, usedH = 
@@ -493,41 +539,6 @@ let DoFullMapPanZoomFeatureWindow(app:Window, ctrl) =
                 img.Width <- System.Double.NaN
                 img.Height <- float FEATUREH
                 float bmp.Width * img.Height / float bmp.Height, img.Height
-        let b = new Border(ClipToBounds=true, Background=Brushes.DarkMagenta, Width=float FEATUREW, Height=float FEATUREH, Child=img)
-        // mouse controls to zoom and pan
-        let mutable startPanPoint, originPanOffset = Point(),Point()
-        b.MouseWheel.Add(fun ea ->
-            let mousePos = ea.GetPosition(img)
-            let FACTOR = 1.15
-            let zoomFactor = if ea.Delta > 0 then FACTOR else 1. / FACTOR
-            let newScaleX = scale.ScaleX * zoomFactor
-            if false then // (newScaleX < 0.05 || newScaleX > 20.) then
-                () // do nothing (clamp to these limits)
-            else
-                // Calculate new translation adjustments to anchor zoom on the mouse cursor
-                let newScaleY = scale.ScaleY * zoomFactor
-                trans.X <- trans.X - (mousePos.X * (zoomFactor - 1.) * scale.ScaleX)
-                trans.Y <- trans.Y - (mousePos.Y * (zoomFactor - 1.) * scale.ScaleY)
-                scale.ScaleX <- newScaleX
-                scale.ScaleY <- newScaleY
-            )
-        b.MouseLeftButtonDown.Add(fun ea ->
-            // Track start coordinates of the cursor and current transform offsets
-            startPanPoint <- ea.GetPosition(b)
-            originPanOffset <- new Point(trans.X, trans.Y)
-            // Capture the mouse to continue tracking movement even outside the window
-            b.CaptureMouse() |> ignore
-            )
-        b.MouseMove.Add(fun ea ->
-            // Only pan if the mouse capture is locked to our element
-            if b.IsMouseCaptured then
-                let delta = ea.GetPosition(b) - startPanPoint
-                trans.X <- originPanOffset.X + delta.X
-                trans.Y <- originPanOffset.Y + delta.Y
-            )
-        b.MouseLeftButtonUp.Add(fun _ea ->
-            b.ReleaseMouseCapture()
-            )
         let c = new Canvas(Width=b.Width, Height=b.Height)
         Utils.canvasAdd(c, b, 0, 0)
         if not ctrl then

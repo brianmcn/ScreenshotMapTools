@@ -111,7 +111,7 @@ let DoScreenshotDisplayWindow(x,y,parent:Window,zm:ZoneMemory,pictureChanged:Uti
         border.MouseDown.Add(fun ea ->
             ea.Handled <- true
             if ea.RightButton = System.Windows.Input.MouseButtonState.Pressed then
-                FeatureWindow.EnsureFeature(parent.Owner, Utils.BMPtoImageUniformStretch(bmp), BackingStoreData.ScreenshotFilenameFromTimestampId(ssid))
+                FeatureWindow.EnsureFeatureAndPanZoomContent(parent.Owner, Utils.BMPtoImageUniformStretch(bmp), BackingStoreData.ScreenshotFilenameFromTimestampId(ssid))
             else
                 whichSSIDisHighlighted <- Some(ssid)
                 for b in allBorders do
@@ -389,9 +389,9 @@ type MyWindow(mkGlassF : unit->unit) as this =
                                 () // do nothing if no screenshots
                             elif swks.Length = 1 then
                                 let ssid = swks.[0].Id
-                                FeatureWindow.EnsureFeature(this.Owner, zm.FullImgArray.GetCopyOfBmp(i,j) |> Utils.BMPtoImageUniformStretch, BackingStoreData.ScreenshotFilenameFromTimestampId(ssid))
+                                FeatureWindow.EnsureFeatureAndPanZoomContent(this.Owner, zm.FullImgArray.GetCopyOfBmp(i,j) |> Utils.BMPtoImageUniformStretch, BackingStoreData.ScreenshotFilenameFromTimestampId(ssid))
                             else
-                                FeatureWindow.EnsureFeature(this.Owner, zm.FullImgArray.GetCopyOfBmp(i,j) |> Utils.BMPtoImageUniformStretch, null)
+                                FeatureWindow.EnsureFeatureAndPanZoomContent(this.Owner, zm.FullImgArray.GetCopyOfBmp(i,j) |> Utils.BMPtoImageUniformStretch, null)
                     )
                 warpMouseTo <- (fun (i,j) ->
                     let struct(ulx,uly) = pgl.GetULXYFromIJ(i-ci,j-cj)
