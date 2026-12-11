@@ -38,7 +38,30 @@ but then you can override it in the hashtag?  This unclutters hashtag list and m
 map-markup, but is undiscoverable.
 I could also imagine doing like #whatever[foo.png] and having a directory under the install directory for icons.
 Would also have to decide if/how this interacts with #hashtag autocompletion.
-Implementation: MetadataStore needs to change from Dict<string,Set<Location>> to Dict<string,Set<Location>*Extra>
+Implementation: MetadataStore needs to change from Dict<string,Set<Location>> to Dict<string,Set<Location>*Extra>   WRONG   
+    
+    Set<Location*Extra> ?   
+    Set<Location> and also Dict<string*Location,Extra>?
+
+    no neither of these deal with a room having two e.g. #chess[R] and #chess[P]
+
+    So maybe it's Dict<string*Extra,Location>?  But like we still need to query just on the string bit...
+
+    Dict< string, Set<Location> > like before, and also Dict< string*Location, Set<Extra> >?
+    Dict< string, List<Location*Extra> >?       this seems to be the one, but often want to filter by location, so maybe SortedList or something efficient...
+
+    actually
+
+    Dict< string, Dict<Location,Extra[]> >      lookup hashtags, can see all locations that have them, and all the extras at a particular location
+
+    So while eventually Extra may have a lot of options, to start I think it would just be the TextString contents...
+        type Extra = {      // record, so as to have value equality/comparison semantics
+            TextOverride : string option
+            }
+    And would not need to change IconShape/Icon(.AddToCanvas)
+    But would need to change mapMarkerCaches, which are currently keyed just on string (#tag), to also key on the Extra?
+    I think that all works...
+
 where Extra is the stuff in brackets, like alphanum/emoji/iconfilename and colorname/hexcolor, and then also
 MapIcons.keyDrawFuncs would have to take the Extra stuff as another parameter
 Note that even if I did this, it does not solve the problem of e.g. being able to 'list' all the Rooks in 
@@ -57,6 +80,10 @@ usual game-aspect-ratio... and maybe related to left-and-right-aligned single ch
 It also would be nice to have full-color boxes (with varying transparency) for e.g. biomes/areas on a map.
 Would want to render them first among map-markers, so that the marker draw atop... in general I've noticed map 
 marker order/layering seems arbitrary, would be nice to make it saner.
+Perhaps #tag[TEXT][foreground:black,opacity=1.0][background:white,opacity=0.5] is the general format and backgrounds 
+are drawn first or something.  And like the current 'chooser UI' for tag symbols is just like the 'default' for a tag
+with no overrides, and the chooser UI would also be expanded to allow for a default "[][][]" spec, but then any
+#hashtag starts with that default and any [][][] in notes overrides them...
 
 
 
