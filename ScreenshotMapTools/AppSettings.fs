@@ -39,6 +39,7 @@ type AppSettingsJson() =
     ////
     member val MainAppWindowLeft : int = WindowPosition.DEFAULT with get,set
     member val MainAppWindowTop : int = WindowPosition.DEFAULT with get,set
+    member val FeatureWindowAlwaysTopmost : bool = false with get,set
     member val ControlsCheatSheetPopout : PopoutDetailJson = null with get,set
     member val LiveNotesPopout : PopoutDetailJson = null with get,set
     member val LiveNotesFontSize : int = 20 with get,set
@@ -79,6 +80,7 @@ do  // load at startup
         let data = System.Text.Json.JsonSerializer.Deserialize<AppSettingsJson>(json)
         theAppSettingsJson.MainAppWindowLeft <- data.MainAppWindowLeft
         theAppSettingsJson.MainAppWindowTop <- data.MainAppWindowTop
+        theAppSettingsJson.FeatureWindowAlwaysTopmost <- data.FeatureWindowAlwaysTopmost
         theAppSettingsJson.ControlsCheatSheetPopout <- data.ControlsCheatSheetPopout
         theAppSettingsJson.LiveNotesPopout <- data.LiveNotesPopout
         theAppSettingsJson.LiveNotesFontSize <- data.LiveNotesFontSize

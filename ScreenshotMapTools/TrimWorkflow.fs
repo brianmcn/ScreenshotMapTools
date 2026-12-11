@@ -274,8 +274,32 @@ let doTheMoreButton(parentWindow, appShutdownF, updateBHKE, appWidth) =
         )
     sp.Children.Add(mdccButton) |> ignore
 
+    makeHr()
+
+    let tb = new TextBlock(Text="You might want the Feature Window to always be the topmost window. If you have it on top in your OBS layout and share the "+
+                                "same monitor space for the game and the Feature Window, it can be easy to click back into the game, not notice the Feature "+
+                                "Window is obscured behind the game, and broadcast the Feature Window to your audience by accident while you are playing the"+
+                                "game and intending to broadcast the game.  Making Feature Window be Always On Top can help prevent this broadcasting accident.", 
+                                TextWrapping=TextWrapping.Wrap)
+    sp.Children.Add(tb) |> ignore
+    sp.Children.Add(new DockPanel(Height=6.)) |> ignore
+    let cb = new CheckBox(IsChecked=AppSettings.theAppSettingsJson.FeatureWindowAlwaysTopmost, IsThreeState=false, 
+                            HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center)
+    let hsp = new StackPanel(Orientation=Orientation.Horizontal)
+    hsp.Children.Add(cb) |> ignore
+    hsp.Children.Add(new TextBlock(Text="Feature Window: Always On Top")) |> ignore
+    sp.Children.Add(hsp) |> ignore
+    let updateTopmost(b) =
+        AppSettings.theAppSettingsJson.FeatureWindowAlwaysTopmost <- b
+        let fw = FeatureWindow.FeatureWindow.TheFeatureWindow 
+        if fw <> null then
+            fw.Topmost <- b
+        AppSettings.theAppSettingsJson.Save() 
+    cb.Checked.Add(fun _ -> updateTopmost(true) )
+    cb.Unchecked.Add(fun _ -> updateTopmost(false) )
+
     // anything else?
 
-    let all = new DockPanel(Background=moreBackgroundBrush, LastChildFill=true, Width=appWidth*2./3.)
+    let all = new DockPanel(Background=moreBackgroundBrush, LastChildFill=true, Width=appWidth*4./5.)
     all.Children.Add(sp) |> ignore
     Utils.DoModalDialog(parentWindow, all, "More functionality...", closeEv.Publish)

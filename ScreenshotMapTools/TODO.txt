@@ -21,10 +21,8 @@ feature: right click screenshot in feature window now also puts text file path (
 feature: dwarf: zone with details feature, would be nice to click on a tile, and when mouse exits grid, cursor jumps back there to 
     mouse-point elsewhere on screen while highlighting a tile, just makes sense
 
-----------------------------------------------------------------
-TODOs:
+feature: (more... checkbox) some button/option to toggle 'feature' window as 'always on top' to avoid obs accidents
 
-some button/option to toggle 'feature' window as 'always on top' to avoid obs accidents
 
 --------------------------------
 post-release:

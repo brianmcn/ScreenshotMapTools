@@ -19,6 +19,7 @@ type FeatureWindow(owner) as this =
         this.Content <- b
         this.Loaded.Add(fun _ ->
             theFeatureWindow <- this
+            this.Topmost <- AppSettings.theAppSettingsJson.FeatureWindowAlwaysTopmost
             b.MouseDown.Add(fun ea ->
                 if ea.RightButton = System.Windows.Input.MouseButtonState.Pressed then
                     rightClickBehavior()
