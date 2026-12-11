@@ -101,7 +101,11 @@ let makeHighlightRect() =
 
 
 open InMemoryStore
-let DrawCore(zm:ZoneMemory, gr:GridRange, eachWidth, eachHeight, gameMapAspect, margin, onHover:Event<_>, onLeave:Event<_>, iconForNonMains) =
+type DrawCoreLastClickedInfo() =
+    member val di = -1 with get,set
+    member val dj = -1 with get,set
+    member this.IsSet = this.di <> -1 && this.dj <> -1
+let DrawCore(zm:ZoneMemory, gr:GridRange, eachWidth, eachHeight, gameMapAspect, margin, onHover:Event<_>, onLeave:Event<_>, iconForNonMains, lci:DrawCoreLastClickedInfo) =
     let mapBmps = Array2D.zeroCreate MAX MAX 
     let nonMainBmps = Array2D.zeroCreate MAX MAX
     let linkages = Array2D.init MAX MAX (fun _ _ -> ResizeArray())
@@ -209,16 +213,27 @@ let DrawCore(zm:ZoneMemory, gr:GridRange, eachWidth, eachHeight, gameMapAspect, 
         highlightRect.Height <- float h + 2.*DEL
     let unhighlight() =
         highlightRect.Opacity <- 0.0
-    img.MouseMove.Add(fun ea ->
-        let pos = ea.GetPosition(img)
-        let di, dj = int(pos.X / float w), int(pos.Y / float h)
+    let doHighlight(di,dj) =
         highlight(di,dj)
         let i,j = di+gr.MinX, dj+gr.MinY
         onHover.Trigger(i,j)
+    img.MouseLeftButtonDown.Add(fun ea ->
+        let pos = ea.GetPosition(img)
+        let di, dj = int(pos.X / float w), int(pos.Y / float h)
+        lci.di <- di
+        lci.dj <- dj
+        )
+    img.MouseMove.Add(fun ea ->
+        let pos = ea.GetPosition(img)
+        let di, dj = int(pos.X / float w), int(pos.Y / float h)
+        doHighlight(di,dj)
         )
     img.MouseLeave.Add(fun _ ->
-        unhighlight()
-        onLeave.Trigger()
+        if lci.IsSet then
+            doHighlight(lci.di,lci.dj)
+        else
+            unhighlight()
+            onLeave.Trigger()
         )
     c, mapBmps, nonMainBmps, linkages, highlight, unhighlight
 
@@ -260,7 +275,7 @@ let MakeFeatureMap(owner,zma:ZoneMemory option[,]) =
             if gr.MaxX >= gr.MinX then // there was at least one screenshot
                 let WW = PICH / float GameSpecific.MapAreaRectangle.Height * float GameSpecific.MapAreaRectangle.Width
                 let onHover, onLeave = new Event<_>(), new Event<_>()
-                let imgCanvas, mapBmps, nonMainBmps, linkages, _, _ = DrawCore(zm, gr, eachWidth, eachHeight, gameMapAspect, MARGIN, onHover, onLeave, true)
+                let imgCanvas, mapBmps, nonMainBmps, linkages, _, _ = DrawCore(zm, gr, eachWidth, eachHeight, gameMapAspect, MARGIN, onHover, onLeave, true, new DrawCoreLastClickedInfo())
                 Utils.canvasAdd(c, imgCanvas, ulx, uly)
                 onHover.Publish.Add(fun (i,j) ->
                     // framing updates...
@@ -324,6 +339,7 @@ let MakeDualFeatureMap(owner, zm1:ZoneMemory, zm2:ZoneMemory, gr) =
     Utils.canvasAdd(c, highlightedPicture2, FEATUREW-PICW, FEATUREH-PICH)
     let eachWidth  = 640
     let eachHeight = 360
+    let lci = new DrawCoreLastClickedInfo()
     let a = 
         [|
             for zm in [zm1; zm2] do
@@ -332,7 +348,7 @@ let MakeDualFeatureMap(owner, zm1:ZoneMemory, zm2:ZoneMemory, gr) =
                 let ulx, uly = (if first then 0. else 640.), 0.  // where this zone tile begins
                 Utils.canvasAdd(c, mapBGcolor, ulx, uly)
                 let onHover, onLeave = new Event<_>(), new Event<_>()
-                let imgCanvas, mapBmps, _nonMainBmps, _linkages, hi, unhi = DrawCore(zm, gr, eachWidth, eachHeight, gameMapAspect, MARGIN, onHover, onLeave, false)
+                let imgCanvas, mapBmps, _nonMainBmps, _linkages, hi, unhi = DrawCore(zm, gr, eachWidth, eachHeight, gameMapAspect, MARGIN, onHover, onLeave, false, lci)
                 Utils.canvasAdd(c, imgCanvas, ulx, uly)
                 yield onHover, onLeave, mapBmps, hi, unhi
         |]

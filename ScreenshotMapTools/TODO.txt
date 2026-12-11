@@ -18,11 +18,11 @@ feature: would be nice to be able to zoom e.g. single-screen feature window (fro
 feature: right click screenshot in feature window now also puts text file path (along with image data object) on clipboard, so can 
             paste filename as text (or paste copy of image into directory)
 
+feature: dwarf: zone with details feature, would be nice to click on a tile, and when mouse exits grid, cursor jumps back there to 
+    mouse-point elsewhere on screen while highlighting a tile, just makes sense
+
 ----------------------------------------------------------------
 TODOs:
-
-dwarf: zone with details feature, would be nice to click on a tile, and when mouse exits grid, cursor jumps back there to 
-    mouse-point elsewhere on screen while highlighting a tile, just makes sense
 
 some button/option to toggle 'feature' window as 'always on top' to avoid obs accidents
 
