@@ -58,9 +58,13 @@ Implementation: MetadataStore needs to change from Dict<string,Set<Location>> to
         type Extra = {      // record, so as to have value equality/comparison semantics
             TextOverride : string option
             }
-    And would not need to change IconShape/Icon(.AddToCanvas)
+    And would not need to change IconShape/Icon(.AddToCanvas); mapIconData would just store the defaults for a #tag without [...]
     But would need to change mapMarkerCaches, which are currently keyed just on string (#tag), to also key on the Extra?
+    And also implement the new draw() function that uses the Extra to override some Icon defaults
     I think that all works...
+
+    Then to test it out I need a note parser for at least #tag[text] to populate the metadata store...
+    GenericMetadata.AllHashtags is the parser, could return tuples of tag,extra
 
 where Extra is the stuff in brackets, like alphanum/emoji/iconfilename and colorname/hexcolor, and then also
 MapIcons.keyDrawFuncs would have to take the Extra stuff as another parameter
@@ -76,6 +80,10 @@ But even if clever #hashtag[stuff] doesn't solve the Blue Prince chess stuff, it
 e.g. Zelda dungeon numbering #dungeon[1] .. #dungeon[9].
 Also on MONOMOON would be nice for my #zquill[24] to be able to put two characters, which does typically fit in 
 usual game-aspect-ratio... and maybe related to left-and-right-aligned single characters?
+
+
+TODO: once all done, probably makes sense to maybe remove all existing text/emoji/left/right stuff in favor of just the new unicode string one
+
 
 It also would be nice to have full-color boxes (with varying transparency) for e.g. biomes/areas on a map.
 Would want to render them first among map-markers, so that the marker draw atop... in general I've noticed map 

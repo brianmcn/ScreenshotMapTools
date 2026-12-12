@@ -115,8 +115,25 @@ module DU =
 let IST(w,h) =          // icon stroke thickness
     let m = min w h
     if m > 30. then m / 10. else 3.
+let glyphTypeface = 
+    let typeface = new System.Windows.Media.Typeface(new System.Windows.Media.FontFamily("Courier New"), 
+                                                        System.Windows.FontStyles.Normal, System.Windows.FontWeights.Bold, System.Windows.FontStretches.Normal)
+    let mutable glyphTypeface = Unchecked.defaultof<System.Windows.Media.GlyphTypeface>
+    if not(typeface.TryGetGlyphTypeface(&glyphTypeface)) then
+        failwith "Glyph typeface could not be loaded"
+    glyphTypeface
+let makeGlyphs(emSize, text, brush, w, h) = // w and h are width and height of canvas to center on
+    let glyphs = new System.Windows.Documents.Glyphs(FontUri = glyphTypeface.FontUri, FontRenderingEmSize = emSize, UnicodeString = text, Fill = brush, OriginX = 0.0, OriginY = 0.0)
+    let run = glyphs.ToGlyphRun()
+    let box = run.ComputeAlignmentBox()
+    let typeface = run.GlyphTypeface
+    let lineHeight = typeface.Height * emSize
+    let baselineOffset = typeface.Baseline * emSize
+    glyphs.OriginX <- (w - box.Width) / 2.0 - box.X
+    glyphs.OriginY <- (h - lineHeight) / 2.0 + baselineOffset
+    glyphs
 [<RequireQualifiedAccess>]
-type IconShape =
+type IconShape =        // helper type for validating icon shapes and encapsulating their draw-to-a-canvas runtime code
     | LargeOval
     | SmallOval
     | LargeBox
@@ -129,11 +146,6 @@ type IconShape =
     | EmojiLeft of string
     | EmojiRight of string
     static let writeAlpha(ch, c, w, brush, offset) =
-        let typeface = new System.Windows.Media.Typeface(new System.Windows.Media.FontFamily("Courier New"), 
-                                                            System.Windows.FontStyles.Normal, System.Windows.FontWeights.Bold, System.Windows.FontStretches.Normal)
-        let mutable glyphTypeface = Unchecked.defaultof<System.Windows.Media.GlyphTypeface>
-        if not(typeface.TryGetGlyphTypeface(&glyphTypeface)) then
-            failwith "Glyph typeface could not be loaded"
         let glyphIndex = glyphTypeface.CharacterToGlyphMap.[int ch]   // rather than 'int ch' should be unicode code point for ch, but whatevs
         let mk(colorBrush) =
             let glyphs = new System.Windows.Documents.Glyphs()
@@ -231,7 +243,7 @@ type IconShape =
         | _ -> None
         
 [<AllowNullLiteral>]
-type Icon() =
+type Icon() =           // the serializable representation of the default visual style for a given hashtag
     static member IsValidRGBString(s:string) = s<>null && s.Length=6 && System.Text.RegularExpressions.Regex.IsMatch(s, "[0-9a-fA-F]*")
     member val Hashtag : string = null with get,set
     member val HexColorRGB : string = null with get,set       // e.g. 00FF00
@@ -319,9 +331,8 @@ let SaveMapIconData() =
     let json = System.Text.Json.JsonSerializer.Serialize<Icon[]>(icons)
     GameSpecific.WriteAllText(file, json)
 /////////////////////////
-type SingleMapMarkerCache(origDraw) =    // caches a drawn map marker (BGRA pixel array) at a given W,H size
+type SingleMapMarkerCache(draw) =    // caches a drawn map marker (BGRA pixel array) at a given W,H size
     let cache = new System.Collections.Generic.Dictionary<int*int,byte[]>()
-    let mutable draw = origDraw
     member this.Get(w,h) =
         match cache.TryGetValue((w,h)) with
         | false, _ ->
@@ -341,15 +352,26 @@ type SingleMapMarkerCache(origDraw) =    // caches a drawn map marker (BGRA pixe
             cache.Add((w,h), byteArray)
             byteArray
         | true, r -> r
-    member this.Invalidate(newDraw) =
-        cache.Clear()
-        draw <- newDraw
-let mapMarkerCaches = new System.Collections.Generic.Dictionary<string,SingleMapMarkerCache>()
-let updateMMC(k,icon:Icon) =
+let mapMarkerCaches = new System.Collections.Generic.Dictionary<string*GenericMetadata.Extra,SingleMapMarkerCache>()
+let rec updateMMC(kextra,icon:Icon) =
     let brush = new SolidColorBrush(icon.GetColor())
+    let k,extra = kextra
     let shape = IconShape.FromString(icon.Shape).Value
+    let drawF(c,w,h) =
+        if extra = GenericMetadata.ExtraEmpty then
+            shape.AddToCanvas(c, brush, w, h)
+        else
+            let text = extra.TextOverride
+            // faux outline
+            let oglyphs = makeGlyphs(w/2., text, Brushes.Black, w, h)
+            Utils.canvasAdd(c, oglyphs, -1., -1.)
+            let oglyphs = makeGlyphs(w/2., text, Brushes.Black, w, h)
+            Utils.canvasAdd(c, oglyphs, 1., 1.)
+            // actual text
+            let glyphs = makeGlyphs(w/2., text, brush, w, h)
+            c.Children.Add(glyphs) |> ignore
     let jitterDx, jitterDy =
-        if shape.GetEmoji().IsSome then
+        if extra<>GenericMetadata.ExtraEmpty && shape.GetEmoji().IsSome then
             0,0 // don't jitter emojis, they have own colors and are thick such that jittering won't let others peek thru well
         else
             let idx = 
@@ -360,24 +382,41 @@ let updateMMC(k,icon:Icon) =
     let JITTERSCALE = 0.07
     let draw(c,w,h) = 
         let oc = new Canvas(Width=float w, Height=float h)
-        shape.AddToCanvas(oc, brush, float w, float h)
+        drawF(oc, float w, float h)
         Utils.canvasAdd(c, oc, float w * JITTERSCALE * float jitterDx, float h * JITTERSCALE * float jitterDy)
-    mapMarkerCaches.[k] <- new SingleMapMarkerCache(draw)
-let GetOrCreateMapMarkerCaches(k) =
-    if not(mapMarkerCaches.ContainsKey(k)) then
-        updateMMC(k, Icon.Default(k))
-    mapMarkerCaches.[k]
+    mapMarkerCaches.[kextra] <- new SingleMapMarkerCache(draw)
+    if extra = GenericMetadata.ExtraEmpty then
+        // recompute extras with the same #hashtag
+        let icon = 
+            match mapIconData.TryGetValue(k) with
+            | false, _ -> Icon.Default(k)
+            | true, icon -> icon
+        let thunks = ResizeArray()  // can't iterate over dictionary keys and modify collection in place at same time
+        for (oldk, oldextra) in mapMarkerCaches.Keys do
+            if oldk = k && oldextra<>GenericMetadata.ExtraEmpty then
+                thunks.Add(fun () -> updateMMC((oldk, oldextra), icon))
+        for f in thunks do
+            f()
+let GetOrCreateMapMarkerCaches(kextra) =
+    let k,_extra = kextra
+    if not(mapMarkerCaches.ContainsKey(kextra)) then
+        let icon = 
+            match mapIconData.TryGetValue(k) with
+            | false, _ -> Icon.Default(k)
+            | true, icon -> icon
+        updateMMC(kextra, icon)
+    mapMarkerCaches.[kextra]
 let drawHoverIcon(c,w,h) =
     let s = new System.Windows.Shapes.Ellipse(Width=float w*0.4, Height=float h*0.8, Stroke=Brushes.Cyan, StrokeThickness=IST(float w,float h))
     Utils.canvasAdd(c, s, float w*0.3, float h*0.1)
 do
     for KeyValue(k,icon) in mapIconData do
-        updateMMC(k,icon)
-    mapMarkerCaches.[HOVER_DUMMY] <- new SingleMapMarkerCache(drawHoverIcon)
+        updateMMC((k,GenericMetadata.ExtraEmpty),icon)
+    mapMarkerCaches.[(HOVER_DUMMY,GenericMetadata.ExtraEmpty)] <- new SingleMapMarkerCache(drawHoverIcon)
 /////////////////////////
 let mutable currentlyHoveredHashtagKey = null
 let CW, CH = 32., 18.
-let keyDrawFuncs = new System.Collections.Generic.Dictionary<_,option<(Canvas*_*_->_)> >()
+let keysThatAreTurnedOnToDraw = new System.Collections.Generic.HashSet<_>()
 let BG = Brushes.LightSteelBlue
 let MakeIconUI(parentWindow, appMAPX) =
     let keys = InMemoryStore.metadataStore.AllKeys() |> Array.sort
@@ -401,7 +440,7 @@ let MakeIconUI(parentWindow, appMAPX) =
         let c = new Canvas(Width=CW, Height=CH, Margin=Thickness(0.,0.,4.,0.), Background=Brushes.Black)
         let eval() =
             c.Children.Clear()
-            keyDrawFuncs.[k] <- None
+            keysThatAreTurnedOnToDraw.Remove(k) |> ignore
             match mapIconData.TryGetValue(k) with
             | false, _ -> ()
             | true, icon ->
@@ -411,7 +450,7 @@ let MakeIconUI(parentWindow, appMAPX) =
                     let draw(c,w,h) = 
                         shape.AddToCanvas(c, brush, w, h)
                     draw(c, CW, CH)
-                    keyDrawFuncs.[k] <- Some draw
+                    keysThatAreTurnedOnToDraw.Add(k) |> ignore
         eval()
         DockPanel.SetDock(c, Dock.Left)
         dp.Children.Add(c) |> ignore
@@ -617,14 +656,14 @@ let MakeIconUI(parentWindow, appMAPX) =
                 total.Children.Add(dp) |> ignore
                 Utils.DoModalDialog(parentWindow, total, "Appearance", closeEv.Publish)
                 mapIconData.[k] <- cur
-                updateMMC(k,cur)
+                updateMMC((k,GenericMetadata.ExtraEmpty),cur)
             else
                 // just toggle enable on left click (and initialize if no default yet)
                 match mapIconData.TryGetValue(k) with
                 | false, _ ->
                     let icon = Icon.Default(k)
                     mapIconData.[k] <- icon
-                    updateMMC(k,icon)
+                    updateMMC((k,GenericMetadata.ExtraEmpty),icon)
                 | true, icon ->
                     icon.IsEnabled <- not icon.IsEnabled
             eval()

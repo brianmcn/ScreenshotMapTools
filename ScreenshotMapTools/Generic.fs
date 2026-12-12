@@ -330,7 +330,7 @@ type MyWindow(mkGlassF : unit->unit) as this =
                                             if not(validByEmpty) then
                                                 let ht = QuickNav.theQuickNav.CurrentlyTargetedHashtag()
                                                 if ht <> null then
-                                                    let bytes = MapIcons.GetOrCreateMapMarkerCaches(ht).Get(W,H)
+                                                    let bytes = MapIcons.GetOrCreateMapMarkerCaches(ht,GenericMetadata.ExtraEmpty).Get(W,H)
                                                     Utils.CopyBGRARegion(rmihobackBuffer, rmihobackBufferStride, di*W, dj*H, bytes, stride, 0, 0, W, H)
                                         else
                                             // gray out the cells that are invalid QuickNav targets
@@ -348,7 +348,7 @@ type MyWindow(mkGlassF : unit->unit) as this =
                                         let loc = GenericMetadata.Location(theGame.CurZone,i,j)
                                         if keyedLocations.Contains(loc) then
                                             let struct(di,dj) = struct(i-ci-pgl.MinI, j-cj-pgl.MinJ)
-                                            let bytes = MapIcons.mapMarkerCaches.[MapIcons.HOVER_DUMMY].Get(W,H)
+                                            let bytes = MapIcons.mapMarkerCaches.[(MapIcons.HOVER_DUMMY,GenericMetadata.ExtraEmpty)].Get(W,H)
                                             let stride = W*4
                                             Utils.CopyBGRARegion(rmihobackBuffer, rmihobackBufferStride, di*W, dj*H, bytes, stride, 0, 0, W, H)
                         let bitmapSource = System.Windows.Media.Imaging.BitmapSource.Create(pgl.XW, pgl.YH, 96., 96., PixelFormats.Bgra32, null, rmihobackBuffer, rmihobackBufferStride)

@@ -169,26 +169,26 @@ let DrawCore(zm:ZoneMemory, gr:GridRange, eachWidth, eachHeight, gameMapAspect, 
             // icons
             let draw(i,j,key) =
                 let xoff,yoff = w*(i-gr.MinX), h*(j-gr.MinY)
-                let bytes = MapIcons.mapMarkerCaches.[key].Get(w,h)
+                let bytes = MapIcons.GetOrCreateMapMarkerCaches(key).Get(w,h)
                 let stride = w*4
                 Utils.CopyBGRARegionOnlyPartsWithAlpha(backBuffer, backBufferStride, xoff, yoff, bytes, stride, 0, 0, w, h)
             if iconForNonMains && nonMainBmps.[i,j] <> null then
-                draw(i,j,MapIcons.HOVER_DUMMY)
+                draw(i,j,(MapIcons.HOVER_DUMMY,GenericMetadata.ExtraEmpty))
             if not(MapIcons.allIconsDisabledCheckbox.IsChecked.Value) then
                 do
-                    if not(System.String.IsNullOrWhiteSpace(MapIcons.userRegex)) && MapIcons.keyDrawFuncs.[MapIcons.REGEX_DUMMY].IsSome then
+                    if not(System.String.IsNullOrWhiteSpace(MapIcons.userRegex)) && MapIcons.keysThatAreTurnedOnToDraw.Contains(MapIcons.REGEX_DUMMY) then
                         let re = new System.Text.RegularExpressions.Regex(MapIcons.userRegex)
                         let note = zm.MapTiles.[i,j].Note
                         if note <> null && re.IsMatch(note) then
-                            draw(i,j,MapIcons.REGEX_DUMMY)
+                            draw(i,j,(MapIcons.REGEX_DUMMY,GenericMetadata.ExtraEmpty))
                 let keys = InMemoryStore.metadataStore.AllKeys() |> Array.sort
                 for k in keys do
-                    let locs = metadataStore.LocationsForKey(k)
+                    let dicts = metadataStore.DictionariesForKey(k)
                     let loc = GenericMetadata.Location(zm.Zone,i,j)
-                    if locs.Contains(loc) then
-                        match MapIcons.keyDrawFuncs.[k] with
-                        | Some _ -> draw(i,j,k)
-                        | _ -> ()
+                    if dicts.ContainsKey(loc) then
+                        for extra in dicts.[loc] do
+                            if MapIcons.keysThatAreTurnedOnToDraw.Contains(k) then
+                                draw(i,j,(k,extra))
     r.UnlockBits(rData)
     let c = new Canvas()
     let img = Utils.BMPtoImage(r)
@@ -390,31 +390,32 @@ let DrawMapIconsToBitmapSource(gr : GridRange, totalW, totalH) =
     let draw(i,j,key) =
         let xoff,yoff = int(float i * W), int(float j * H)
         let W,H = int(W),int(H)
-        let bytes = MapIcons.mapMarkerCaches.[key].Get(W,H)
+        let mmc = MapIcons.GetOrCreateMapMarkerCaches(key)
+        let bytes = mmc.Get(W,H)
         let stride = W*4
         Utils.CopyBGRARegionOnlyPartsWithAlpha(backBuffer, backBufferStride, xoff, yoff, bytes, stride, 0, 0, W, H)
     if not(MapIcons.allIconsDisabledCheckbox.IsChecked.Value) then
         do
             // TODO this probably doesn't refresh with text updates to tiles, would need to un-click&re-click the icon
-            if not(System.String.IsNullOrWhiteSpace(MapIcons.userRegex)) && MapIcons.keyDrawFuncs.[MapIcons.REGEX_DUMMY].IsSome then
+            if not(System.String.IsNullOrWhiteSpace(MapIcons.userRegex)) && MapIcons.keysThatAreTurnedOnToDraw.Contains(MapIcons.REGEX_DUMMY) then
                 let re = new System.Text.RegularExpressions.Regex(MapIcons.userRegex)
                 for i = gr.MinX to gr.MaxX do
                     for j = gr.MinY to gr.MaxY do
                         if i>=0 && i<MAX && j>=0 && j<MAX then
                             let note = zm.MapTiles.[i,j].Note
                             if note <> null && re.IsMatch(note) then
-                                draw(i-gr.MinX,j-gr.MinY,MapIcons.REGEX_DUMMY)
+                                draw(i-gr.MinX,j-gr.MinY,(MapIcons.REGEX_DUMMY,GenericMetadata.ExtraEmpty))
         let keys = InMemoryStore.metadataStore.AllKeys() |> Array.sort
         for k in keys do
-            let locs = metadataStore.LocationsForKey(k)
-            for i = gr.MinX to gr.MaxX do
-                for j = gr.MinY to gr.MaxY do
-                    if i>=0 && i<MAX && j>=0 && j<MAX then
-                        let loc = GenericMetadata.Location(BackingStoreData.theGame.CurZone,i,j)
-                        if locs.Contains(loc) then
-                            match MapIcons.keyDrawFuncs.[k] with
-                            | Some _ -> draw(i-gr.MinX,j-gr.MinY,k)
-                            | _ -> ()
+            if MapIcons.keysThatAreTurnedOnToDraw.Contains(k) then
+                let locs = metadataStore.LocationsForKey(k)
+                for i = gr.MinX to gr.MaxX do
+                    for j = gr.MinY to gr.MaxY do
+                        if i>=0 && i<MAX && j>=0 && j<MAX then
+                            let loc = GenericMetadata.Location(BackingStoreData.theGame.CurZone,i,j)
+                            if locs.Contains(loc) then
+                                for extra in metadataStore.DictionariesForKey(k).[loc] do
+                                    draw(i-gr.MinX,j-gr.MinY,(k,extra))
     let bitmapSource = System.Windows.Media.Imaging.BitmapSource.Create(totalW, totalH, 96., 96., PixelFormats.Bgra32, null, backBuffer, backBufferStride)
     bitmapSource
 

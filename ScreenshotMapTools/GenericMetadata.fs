@@ -7,14 +7,33 @@ let AllHashtags(s:string) =
         []
     else
         let mutable keys = []
-        for i = 0 to s.Length-2 do
+        let mutable i = 0
+        while i < s.Length-1 do
             if s.Chars(i)='#' then
                 let mutable j = i+1
                 while j < s.Length && IsHashtagChar(s.Chars(j)) do
                     j <- j + 1
                 if j>i+1 then
                     let key = s.Substring(i+1, j-i-1)
-                    keys <- key :: keys
+                    i <- j
+                    let extra = 
+                        if j < s.Length && s.Chars(j)='[' then
+                            let mutable k = j+1
+                            while k < s.Length && s.Chars(k) <> ']' do
+                                k <- k + 1
+                            if k < s.Length && s.Chars(k) = ']' && k>j+1 then
+                                let firstBracketContents = s.Substring(j+1,k-j-1)
+                                i <- k
+                                firstBracketContents
+                            else
+                                null
+                        else
+                            null
+                    keys <- (key,extra) :: keys
+                else
+                    i <- i + 1
+            else
+                i <- i + 1
         keys
 
 type Location(zone,x,y) =
@@ -30,27 +49,39 @@ type Location(zone,x,y) =
         | :? Location as l -> l.Zone = this.Zone && l.X = this.X && l.Y = this.Y
         | _ -> false
 
+type Extra = {      // record, so as to have value equality/comparison semantics
+    TextOverride : string       // null means no override
+    }
+let ExtraEmpty = { TextOverride = null }
+
 type MetadataStore() =
-    let data = System.Collections.Generic.Dictionary<string,System.Collections.Generic.HashSet<Location> >()
+    let emptyDict = System.Collections.Generic.Dictionary<_,_>()
+    let data = System.Collections.Generic.Dictionary<string,System.Collections.Generic.Dictionary<Location,Extra[]> >()
     member this.ChangeNote(loc, oldNote, newNote) =
         let oldKeys = AllHashtags(oldNote)
         let newKeys = AllHashtags(newNote)
-        for k in oldKeys do
+        for k,_ in oldKeys do
             match data.TryGetValue(k) with
             | false, _ -> ()
-            | true, hs -> hs.Remove(loc) |> ignore
-        for k in newKeys do
+            | true, d -> d.Remove(loc) |> ignore
+        for k,extra in newKeys do
             match data.TryGetValue(k) with
             | false, _ -> 
-                let hs = System.Collections.Generic.HashSet()
-                hs.Add(loc) |> ignore
-                data.Add(k, hs)
-            | true, hs -> 
-                hs.Add(loc) |> ignore
+                let d = System.Collections.Generic.Dictionary<_,_>()
+                d.Add(loc, [|{TextOverride=extra}|])
+                data.Add(k, d)
+            | true, d -> 
+                match d.TryGetValue(loc) with
+                | false, _ -> d.Add(loc, [|{TextOverride=extra}|])
+                | true, prior -> d.[loc] <- [|yield! prior; yield {TextOverride=extra}|]
     member this.LocationsForKey(k) =
         match data.TryGetValue(k) with
         | false, _ -> System.Collections.Generic.HashSet()
-        | true, hs -> System.Collections.Generic.HashSet(hs)
+        | true, d -> System.Collections.Generic.HashSet(d.Keys)
+    member this.DictionariesForKey(k) =
+        match data.TryGetValue(k) with
+        | false, _ -> emptyDict
+        | true, d -> d
     member this.AllKeys() = [| for z in data.Keys do if data.[z].Count > 0 then yield z |]
 
 ////////////////////////////////////////////////////////
