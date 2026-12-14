@@ -314,7 +314,8 @@ type MyWindow(mkGlassF : unit->unit) as this =
                     // map icons
                     redrawMapIconsFunc <- (fun _ ->
                         let gr = FeatureWindow.GridRange(ci+pgl.MinI,cj+pgl.MinJ,ci+pgl.MaxI,cj+pgl.MaxJ)
-                        mapMarkersImage.Source <- FeatureWindow.DrawMapIconsToBitmapSource(gr, pgl.XW, pgl.YH)
+                        let zm = ZoneMemory.Get(BackingStoreData.theGame.CurZone)
+                        mapMarkersImage.Source <- FeatureWindow.DrawMapIconsToBitmapSource(zm, gr, pgl.XW, pgl.YH)
                         pgl.Setup(mapMarkersImage)
                         )
                     redrawMapIconsHoverOnlyFunc <- (fun _ ->

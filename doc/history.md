@@ -1,6 +1,33 @@
-## History
+# History
 
-At the time I wrote this text section (Oct 2026), I've been working on this app on and off for about five years now.  I'd used some variation of the tool 
+## Release versions
+
+### Version 1.1 (currently under development)
+
+SnapMap version 1.1 was released on TODO.  Included:
+
+FIXES
+
+* crash during QuickNav navigation
+* occasionally forgetting saved popout window locations
+* 'smeared' mapmarkers/text/emoji when very zoomed in on large maps
+* failure when printing very large 2x2 maps
+
+NEW FEATURES
+
+* single screenshot Feature Window can now be panned/zoomed
+* right click single screenshot copies filename as text to clipboard, as well as png file object to clipboard, so can paste as file or text
+* when Feature a zone with details, clicking a grid tile and then moving mouse away keeps that tile & details highlighted
+* option in More... menu to have Feature Window be 'Always on Top'
+* TODO #tag[ABC]
+
+### Version 1.0 (initial release)
+
+SnapMap version 1.0 was released on 2026-10-31.
+
+## History before release
+
+At the time I wrote this text section (Oct 2026), I'd been working on this app on and off for about five years.  I'd used some variation of the tool 
 for myself on about a dozen games I played on [YouTube](https://www.youtube.com/@lorgon111/playlists) over that time; here's a smattering of suggestive screenshots:
 
 ![the tool](img/History.png)

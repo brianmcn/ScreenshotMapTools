@@ -23,6 +23,7 @@ feature: dwarf: zone with details feature, would be nice to click on a tile, and
 
 feature: (more... checkbox) some button/option to toggle 'feature' window as 'always on top' to avoid obs accidents
 
+feature (in progress): #tag[ABC]
 
 --------------------------------
 post-release:
