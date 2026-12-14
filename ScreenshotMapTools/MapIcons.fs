@@ -122,16 +122,6 @@ let glyphTypeface =
     if not(typeface.TryGetGlyphTypeface(&glyphTypeface)) then
         failwith "Glyph typeface could not be loaded"
     glyphTypeface
-let makeGlyphs(emSize, text, brush, w, h) = // w and h are width and height of canvas to center on
-    let glyphs = new System.Windows.Documents.Glyphs(FontUri = glyphTypeface.FontUri, FontRenderingEmSize = emSize, UnicodeString = text, Fill = brush, OriginX = 0.0, OriginY = 0.0)
-    let run = glyphs.ToGlyphRun()
-    let box = run.ComputeAlignmentBox()
-    let typeface = run.GlyphTypeface
-    let lineHeight = typeface.Height * emSize
-    let baselineOffset = typeface.Baseline * emSize
-    glyphs.OriginX <- (w - box.Width) / 2.0 - box.X
-    glyphs.OriginY <- (h - lineHeight) / 2.0 + baselineOffset
-    glyphs
 [<RequireQualifiedAccess>]
 type IconShape =        // helper type for validating icon shapes and encapsulating their draw-to-a-canvas runtime code
     | LargeOval
@@ -139,12 +129,23 @@ type IconShape =        // helper type for validating icon shapes and encapsulat
     | LargeBox
     | SmallBox
     | X
-    | AlphaNum of char
+    | AlphaNum of char          // AlphaNums are kinda deprecated
     | AlphaNumLeft of char
     | AlphaNumRight of char
     | Emoji of string
     | EmojiLeft of string
     | EmojiRight of string
+    | Text of string
+    static let makeGlyphs(emSize, text, brush, w, h) = // w and h are width and height of canvas to center on
+        let glyphs = new System.Windows.Documents.Glyphs(FontUri = glyphTypeface.FontUri, FontRenderingEmSize = emSize, UnicodeString = text, Fill = brush, OriginX = 0.0, OriginY = 0.0)
+        let run = glyphs.ToGlyphRun()
+        let box = run.ComputeAlignmentBox()
+        let typeface = run.GlyphTypeface
+        let lineHeight = typeface.Height * emSize
+        let baselineOffset = typeface.Baseline * emSize
+        glyphs.OriginX <- (w - box.Width) / 2.0 - box.X
+        glyphs.OriginY <- (h - lineHeight) / 2.0 + baselineOffset
+        glyphs
     static let writeAlpha(ch, c, w, brush, offset) =
         let glyphIndex = glyphTypeface.CharacterToGlyphMap.[int ch]   // rather than 'int ch' should be unicode code point for ch, but whatevs
         let mk(colorBrush) =
@@ -178,17 +179,22 @@ type IconShape =        // helper type for validating icon shapes and encapsulat
         | "X" -> Some IconShape.X
         | _ -> 
             if s.StartsWith("AlphaNumLeft ") && s.Length = 14 && System.Char.IsLetterOrDigit(s.Chars(13)) then
-                Some(IconShape.AlphaNumLeft(s.Chars(13)))
+                //Some(IconShape.AlphaNumLeft(s.Chars(13)))
+                Some(IconShape.Text(s.Substring(13,1) + "  "))
             elif s.StartsWith("AlphaNumRight ") && s.Length = 15 && System.Char.IsLetterOrDigit(s.Chars(14)) then
-                Some(IconShape.AlphaNumRight(s.Chars(14)))
+                //Some(IconShape.AlphaNumRight(s.Chars(14)))
+                Some(IconShape.Text("  " + s.Substring(14,1)))
             elif s.StartsWith("AlphaNum ") && s.Length = 10 && System.Char.IsLetterOrDigit(s.Chars(9)) then
-                Some(IconShape.AlphaNum(s.Chars(9)))
+                //Some(IconShape.AlphaNum(s.Chars(9)))
+                Some(IconShape.Text(s.Substring(9,1)))
             elif s.StartsWith("EmojiLeft ") && Emoji.ContainsEmoji(s.Substring(10)) then
                 Some(IconShape.EmojiLeft(s.Substring(10)))
             elif s.StartsWith("EmojiRight ") && Emoji.ContainsEmoji(s.Substring(11)) then
                 Some(IconShape.EmojiRight(s.Substring(11)))
             elif s.StartsWith("Emoji ") && Emoji.ContainsEmoji(s.Substring(6)) then
                 Some(IconShape.Emoji(s.Substring(6)))
+            elif s.StartsWith("Text ") then
+                Some(IconShape.Text(s.Substring(5)))
             else
                 None
     member this.AsString() =
@@ -204,6 +210,7 @@ type IconShape =        // helper type for validating icon shapes and encapsulat
         | IconShape.Emoji s -> sprintf "Emoji %s" s
         | IconShape.EmojiLeft s -> sprintf "EmojiLeft %s" s
         | IconShape.EmojiRight s -> sprintf "EmojiRight %s" s
+        | IconShape.Text s -> sprintf "Text %s" s
     member this.AddToCanvas(c:System.Windows.Controls.Canvas,brush,w,h) =
         match this with
         | IconShape.LargeOval -> 
@@ -229,11 +236,21 @@ type IconShape =        // helper type for validating icon shapes and encapsulat
         | IconShape.Emoji s -> writeEmoji(s,c,w,0.)
         | IconShape.EmojiLeft s -> writeEmoji(s,c,w,-w/3.9)
         | IconShape.EmojiRight s -> writeEmoji(s,c,w,w/3.9)
-    member this.GetAlphaNum() =
+        | IconShape.Text text -> 
+            // faux outline
+            let oglyphs = makeGlyphs(w/2., text, System.Windows.Media.Brushes.Black, w, h)
+            Utils.canvasAdd(c, oglyphs, -1., -1.)
+            let oglyphs = makeGlyphs(w/2., text, System.Windows.Media.Brushes.Black, w, h)
+            Utils.canvasAdd(c, oglyphs, 1., 1.)
+            // actual text
+            let glyphs = makeGlyphs(w/2., text, brush, w, h)
+            c.Children.Add(glyphs) |> ignore
+    member this.GetText() =
         match this with
-        | IconShape.AlphaNum ch -> Some(ch)
-        | IconShape.AlphaNumLeft ch -> Some(ch)
-        | IconShape.AlphaNumRight ch -> Some(ch)
+        | IconShape.AlphaNum ch -> Some(ch.ToString())
+        | IconShape.AlphaNumLeft ch -> Some(ch.ToString())
+        | IconShape.AlphaNumRight ch -> Some(ch.ToString())
+        | IconShape.Text s -> Some(s)
         | _ -> None
     member this.GetEmoji() =
         match this with
@@ -362,14 +379,8 @@ let rec updateMMC(kextra,icon:Icon) =
             shape.AddToCanvas(c, brush, w, h)
         else
             let text = extra.TextOverride
-            // faux outline
-            let oglyphs = makeGlyphs(w/2., text, Brushes.Black, w, h)
-            Utils.canvasAdd(c, oglyphs, -1., -1.)
-            let oglyphs = makeGlyphs(w/2., text, Brushes.Black, w, h)
-            Utils.canvasAdd(c, oglyphs, 1., 1.)
-            // actual text
-            let glyphs = makeGlyphs(w/2., text, brush, w, h)
-            c.Children.Add(glyphs) |> ignore
+            let shape = IconShape.FromString("Text "+text).Value
+            shape.AddToCanvas(c, brush, w, h)
     let jitterDx, jitterDy =
         if extra<>GenericMetadata.ExtraEmpty && shape.GetEmoji().IsSome then
             0,0 // don't jitter emojis, they have own colors and are thick such that jittering won't let others peek thru well
@@ -537,19 +548,16 @@ let MakeIconUI(parentWindow, appMAPX) =
                             b.BorderBrush <- currentSelectionBorder
                             cur.Shape <- s.AsString()
                             )
-                    // AlphaNum options
+                    // Text options
                     i <- 0
-                    let center(ch) = IconShape.AlphaNum(ch)
-                    let left(ch) = IconShape.AlphaNumLeft(ch)
-                    let right(ch) = IconShape.AlphaNumRight(ch)
-                    for which in [center; left; right] do
+                    do
                         let c = new Canvas(Width=64., Height=36., Background=Brushes.Black)   // TODO contrast bg with cur color?
                         let curShape = IconShape.FromString(cur.Shape)
                         let s,curGlyph = 
-                            let r = match curShape with | Some(sh) -> sh.GetAlphaNum() | _ -> None
+                            let r = match curShape with | Some(sh) -> sh.GetText() | _ -> None
                             match r with 
-                            | Some(ch) -> which(ch), ch
-                            | _ -> which('A'), 'A'
+                            | Some(s) -> IconShape.Text(s), s
+                            | _ -> IconShape.Text("AB"), "AB"
                         s.AddToCanvas(c, curBrush, c.Width, c.Height)
                         let b = new Border(Child=new Border(Child=c, BorderThickness=Thickness(4.), BorderBrush=BG), BorderThickness=Thickness(4.), BorderBrush=Brushes.Transparent)
                         Utils.gridAdd(shapeSelector, b, 1, i)
@@ -562,14 +570,13 @@ let MakeIconUI(parentWindow, appMAPX) =
                                 x.BorderBrush <- Brushes.Transparent
                             b.BorderBrush <- currentSelectionBorder
                             Winterop.Win32.SetForegroundWindow((new System.Windows.Interop.WindowInteropHelper(parentWindow)).Handle) |> ignore
-                            let save, result = 
-                                Utils.DoBasicModalTextDialog(parentWindow, "Single alphanumeric character label", curGlyph.ToString(), float(appMAPX/2), float(appMAPX/2), false)
+                            let save, result = Utils.DoBasicModalTextDialog(parentWindow, "Text label", curGlyph, float(appMAPX/2), float(appMAPX/2), false)
                             let r = 
-                                if save && result.Length = 1 && System.Char.IsLetterOrDigit(result.Chars(0)) then
-                                    result.Chars(0)
+                                if save && result.Length>0 then
+                                    result
                                 else
                                     curGlyph
-                            let newShape = which(r)
+                            let newShape = IconShape.Text r
                             cur.Shape <- newShape.AsString()
                             // redraw UI, we're still in a modal dialog where they may change color after editing glyph
                             redrawShapeSelector()
