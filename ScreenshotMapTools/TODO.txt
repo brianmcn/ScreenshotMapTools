@@ -1,4 +1,10 @@
-﻿Post Release changes:
+﻿TODO bugs
+
+if you autocomplete a hashtag, you get a space after, which makes open bracket a little awkward... should it remove the autocompleted-space?
+
+----------------------------
+
+Post Release changes:
 
 fix: QuickNav crash sometimes
 
@@ -12,6 +18,8 @@ did TRIM cause my popouts to reset? or maybe toggling popouts? something reset l
 fix: rectangles like map markers are smeared when zoom in on map in feature zoom; text/emoji is too
 
 fix: printing 2x2 fails for me, probably too big
+
+fix: crash when use bad regex
 
 feature: would be nice to be able to zoom e.g. single-screen feature window (from right clicking a grid square) to see detail
 
@@ -39,36 +47,7 @@ but then you can override it in the hashtag?  This unclutters hashtag list and m
 map-markup, but is undiscoverable.
 I could also imagine doing like #whatever[foo.png] and having a directory under the install directory for icons.
 Would also have to decide if/how this interacts with #hashtag autocompletion.
-Implementation: MetadataStore needs to change from Dict<string,Set<Location>> to Dict<string,Set<Location>*Extra>   WRONG   
-    
-    Set<Location*Extra> ?   
-    Set<Location> and also Dict<string*Location,Extra>?
 
-    no neither of these deal with a room having two e.g. #chess[R] and #chess[P]
-
-    So maybe it's Dict<string*Extra,Location>?  But like we still need to query just on the string bit...
-
-    Dict< string, Set<Location> > like before, and also Dict< string*Location, Set<Extra> >?
-    Dict< string, List<Location*Extra> >?       this seems to be the one, but often want to filter by location, so maybe SortedList or something efficient...
-
-    actually
-
-    Dict< string, Dict<Location,Extra[]> >      lookup hashtags, can see all locations that have them, and all the extras at a particular location
-
-    So while eventually Extra may have a lot of options, to start I think it would just be the TextString contents...
-        type Extra = {      // record, so as to have value equality/comparison semantics
-            TextOverride : string option
-            }
-    And would not need to change IconShape/Icon(.AddToCanvas); mapIconData would just store the defaults for a #tag without [...]
-    But would need to change mapMarkerCaches, which are currently keyed just on string (#tag), to also key on the Extra?
-    And also implement the new draw() function that uses the Extra to override some Icon defaults
-    I think that all works...
-
-    Then to test it out I need a note parser for at least #tag[text] to populate the metadata store...
-    GenericMetadata.AllHashtags is the parser, could return tuples of tag,extra
-
-where Extra is the stuff in brackets, like alphanum/emoji/iconfilename and colorname/hexcolor, and then also
-MapIcons.keyDrawFuncs would have to take the Extra stuff as another parameter
 Note that even if I did this, it does not solve the problem of e.g. being able to 'list' all the Rooks in 
 Blue Prince, it can only display them on the house directory, along with all the other pieces.  In fact, doing
 the hashtags as #chess[R] instead of #chessRook means now you can't highlight 'just the rooks' any more.

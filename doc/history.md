@@ -12,6 +12,7 @@ FIXES
 * occasionally forgetting saved popout window locations
 * 'smeared' mapmarkers/text/emoji when very zoomed in on large maps
 * failure when printing very large 2x2 maps
+* crash when using a malformed regular expression in the "RE:" box
 
 NEW FEATURES
 

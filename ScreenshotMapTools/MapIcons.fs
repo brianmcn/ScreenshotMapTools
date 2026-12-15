@@ -129,7 +129,7 @@ type IconShape =        // helper type for validating icon shapes and encapsulat
     | LargeBox
     | SmallBox
     | X
-    | AlphaNum of char          // AlphaNums are kinda deprecated
+    | AlphaNum of char          // AlphaNums are kinda deprecated, prefer Text
     | AlphaNumLeft of char
     | AlphaNumRight of char
     | Emoji of string
@@ -473,11 +473,18 @@ let MakeIconUI(parentWindow, appMAPX) =
             regexButton.Click.Add(fun _ ->
                 let save, result = Utils.DoBasicModalTextDialogCore(parentWindow, "Change regex", "Type in a regular expression to match in Notes", userRegex, 300., 60., false)
                 if save then
-                    userRegex <- result
-                    refreshButton()
-                    mapIconData.[REGEX_DUMMY].IsEnabled <- true  // ensure enabled after editing
-                    eval()
-                    redrawMapIconsEv.Trigger()
+                    let mutable ok = false
+                    try
+                        let _re = new System.Text.RegularExpressions.Regex(result)
+                        ok <- true
+                    with e ->
+                        MessageBox.Show("Could not parse as System.Text.RegularExpressions.Regex:\n\n" + result, "Error parsing regex") |> ignore
+                    if ok then
+                        userRegex <- result
+                        refreshButton()
+                        mapIconData.[REGEX_DUMMY].IsEnabled <- true  // ensure enabled after editing
+                        eval()
+                        redrawMapIconsEv.Trigger()
                 )
             let but = new DockPanel(LastChildFill=false)
             let desc = mkTxt("RE: ")
